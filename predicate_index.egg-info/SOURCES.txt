@@ -1,0 +1,13 @@
+LICENSE
+README.md
+pyproject.toml
+predicate_index/__init__.py
+predicate_index/core.py
+predicate_index/trie.py
+predicate_index.egg-info/PKG-INFO
+predicate_index.egg-info/SOURCES.txt
+predicate_index.egg-info/dependency_links.txt
+predicate_index.egg-info/requires.txt
+predicate_index.egg-info/top_level.txt
+tests/test_core.py
+tests/test_trie.py
