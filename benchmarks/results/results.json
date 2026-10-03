@@ -1,0 +1,749 @@
+{
+  "freq": {
+    "cpu": {
+      "range": 0.54832
+    },
+    "latency": {
+      "eq": 0.50086,
+      "range": 0.49914
+    },
+    "region": {
+      "eq": 0.45168
+    }
+  },
+  "git_commit": "ba7af486efe0b0ff39f672b21d4f4b5ee9208b0c",
+  "hardware": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8559C",
+    "machine": "x86_64",
+    "os": "Linux 6.8.0-1061-aws",
+    "python": "3.10.12"
+  },
+  "n_events": 1000,
+  "n_runs": 10,
+  "renaming": {
+    "alatency": {
+      "bf_ms": 16323.373735500127,
+      "bf_std": 66.77089942148073,
+      "methods": {
+        "canonical": {
+          "median_ms": 3680.0024570000005,
+          "nodes": 20570,
+          "speedup": 4.435696423096199,
+          "stdev_ms": 28.1003152445822,
+          "visited": 5048.917
+        },
+        "canonical-freq": {
+          "median_ms": 1474.1861464999602,
+          "nodes": 18717,
+          "speedup": 11.072803644407717,
+          "stdev_ms": 35.64943643457141,
+          "visited": 3547.489
+        },
+        "gryphon-best": {
+          "median_ms": 1467.2662005000348,
+          "nodes": 18716,
+          "speedup": 11.125025390714532,
+          "stdev_ms": 23.140447686704164,
+          "visited": 3547.489
+        }
+      }
+    },
+    "latency": {
+      "bf_ms": 16198.471657499795,
+      "bf_std": 212.0463128951101,
+      "methods": {
+        "canonical": {
+          "median_ms": 1490.4502105002848,
+          "nodes": 18717,
+          "speedup": 10.868173618535444,
+          "stdev_ms": 16.43578836545865,
+          "visited": 3547.489
+        },
+        "canonical-freq": {
+          "median_ms": 1476.7554850000124,
+          "nodes": 18717,
+          "speedup": 10.968959873204506,
+          "stdev_ms": 33.872972111230304,
+          "visited": 3547.489
+        },
+        "gryphon-best": {
+          "median_ms": 1465.7863914999325,
+          "nodes": 18716,
+          "speedup": 11.051045194193659,
+          "stdev_ms": 22.350576998648904,
+          "visited": 3547.489
+        }
+      }
+    },
+    "zlatency": {
+      "bf_ms": 16403.34964099998,
+      "bf_std": 118.72504202186536,
+      "methods": {
+        "canonical": {
+          "median_ms": 1504.731706499797,
+          "nodes": 18717,
+          "speedup": 10.90117897439426,
+          "stdev_ms": 20.06689677502819,
+          "visited": 3547.489
+        },
+        "canonical-freq": {
+          "median_ms": 1494.4660640001075,
+          "nodes": 18717,
+          "speedup": 10.976060304169476,
+          "stdev_ms": 20.415502043718053,
+          "visited": 3547.489
+        },
+        "gryphon-best": {
+          "median_ms": 1477.8068005000478,
+          "nodes": 18716,
+          "speedup": 11.09979304158673,
+          "stdev_ms": 19.77443045374158,
+          "visited": 3547.489
+        }
+      }
+    }
+  },
+  "seeds": {
+    "events": 99,
+    "predicates": 42
+  },
+  "split_tier": {
+    "bf_ms": 17114.93387750011,
+    "bf_std": 1507.22064890917,
+    "variants": {
+      "canonical": {
+        "median_ms": 1723.514419999674,
+        "nodes": 18717,
+        "reordered": 0,
+        "speedup": 9.930252789821942,
+        "stdev_ms": 409.27219720723576,
+        "visited": 3547.489
+      },
+      "canonical-freq": {
+        "median_ms": 1663.6939275001623,
+        "nodes": 18717,
+        "reordered": 0,
+        "speedup": 10.287309218719523,
+        "stdev_ms": 455.0288272630138,
+        "visited": 3547.489
+      },
+      "canonical-rev-EQ": {
+        "median_ms": 1819.729888999973,
+        "nodes": 18717,
+        "reordered": 10102,
+        "speedup": 9.40520567418144,
+        "stdev_ms": 215.24978722467912,
+        "visited": 3547.489
+      },
+      "canonical-rev-both": {
+        "median_ms": 4078.617591500233,
+        "nodes": 20570,
+        "reordered": 22577,
+        "speedup": 4.196258534550365,
+        "stdev_ms": 271.43805700676216,
+        "visited": 5048.917
+      },
+      "canonical-rev-range": {
+        "median_ms": 4308.620322500019,
+        "nodes": 20570,
+        "reordered": 12475,
+        "speedup": 3.9722538994963936,
+        "stdev_ms": 1036.0418489603642,
+        "visited": 5048.917
+      }
+    }
+  },
+  "workloads": {
+    "clustered": {
+      "1000": {
+        "avg_R": 50.068,
+        "bf_ms": 322.4451380001483,
+        "bf_std": 12.383371966762953,
+        "bf_us_per_event": 322.4451380001483,
+        "kbar": 2.756,
+        "methods": {
+          "canonical": {
+            "median_ms": 80.85807750001095,
+            "nodes": 1225,
+            "speedup": 3.9877913001345426,
+            "stdev_ms": 31.435819289057196,
+            "visited": 107.749
+          },
+          "canonical-freq": {
+            "median_ms": 71.8328375000965,
+            "nodes": 1225,
+            "speedup": 4.488826408948625,
+            "stdev_ms": 30.96101145552089,
+            "visited": 107.749
+          },
+          "canonical-rev": {
+            "median_ms": 39.37183550010559,
+            "nodes": 1224,
+            "speedup": 8.189741065012921,
+            "stdev_ms": 15.531119875381329,
+            "visited": 66.877
+          },
+          "gryphon-alpha": {
+            "median_ms": 190.19804150013897,
+            "nodes": 1658,
+            "speedup": 1.695312609199042,
+            "stdev_ms": 28.098995095222286,
+            "visited": 265.712
+          },
+          "gryphon-best": {
+            "median_ms": 82.02358049993563,
+            "nodes": 1225,
+            "speedup": 3.9311273177156822,
+            "stdev_ms": 32.8341037905492,
+            "visited": 107.749
+          },
+          "k-index": {
+            "median_ms": 139.73023200003354,
+            "speedup": 2.3076261549474197,
+            "stdev_ms": 19.977632020604872
+          },
+          "random": {
+            "median_ms": 172.0813834999717,
+            "nodes": 1841,
+            "speedup": 1.8737944305300247,
+            "stdev_ms": 53.403181934337205,
+            "visited": 244.718
+          },
+          "range-first": {
+            "median_ms": 288.13337500002945,
+            "nodes": 1816,
+            "speedup": 1.1190829177637451,
+            "stdev_ms": 72.33252494096158,
+            "visited": 388.535
+          }
+        },
+        "share": 0.5555152394775036,
+        "total_conds": 2756
+      },
+      "10000": {
+        "avg_R": 528.91,
+        "bf_ms": 3429.7486489999756,
+        "bf_std": 82.84093979178499,
+        "bf_us_per_event": 3429.7486489999756,
+        "kbar": 2.7348,
+        "methods": {
+          "canonical": {
+            "median_ms": 664.0334230000917,
+            "nodes": 8407,
+            "speedup": 5.165024124093678,
+            "stdev_ms": 30.89064785697776,
+            "visited": 806.237
+          },
+          "canonical-freq": {
+            "median_ms": 641.2765940000327,
+            "nodes": 8407,
+            "speedup": 5.348314098923437,
+            "stdev_ms": 127.23216156945317,
+            "visited": 806.237
+          },
+          "canonical-rev": {
+            "median_ms": 344.3058079999446,
+            "nodes": 8559,
+            "speedup": 9.96134415775097,
+            "stdev_ms": 11.30375522510987,
+            "visited": 451.771
+          },
+          "gryphon-alpha": {
+            "median_ms": 1502.2523590000674,
+            "nodes": 10110,
+            "speedup": 2.2830709024700035,
+            "stdev_ms": 203.44043184481706,
+            "visited": 1615.107
+          },
+          "gryphon-best": {
+            "median_ms": 662.375347500074,
+            "nodes": 8407,
+            "speedup": 5.177953349176529,
+            "stdev_ms": 26.470681053425636,
+            "visited": 806.237
+          },
+          "k-index": {
+            "median_ms": 1526.5990355001122,
+            "speedup": 2.2466597772193624,
+            "stdev_ms": 100.40885101352802
+          },
+          "random": {
+            "median_ms": 1603.4023729998808,
+            "nodes": 13251,
+            "speedup": 2.1390442640939202,
+            "stdev_ms": 52.427711305634645,
+            "visited": 1648.791
+          },
+          "range-first": {
+            "median_ms": 1630.4606049999393,
+            "nodes": 10854,
+            "speedup": 2.1035458559884086,
+            "stdev_ms": 22.12213211390658,
+            "visited": 1786.104
+          }
+        },
+        "share": 0.6925917800204768,
+        "total_conds": 27348
+      },
+      "50000": {
+        "avg_R": 2675.924,
+        "bf_ms": 16464.233975999945,
+        "bf_std": 1078.757290233375,
+        "bf_us_per_event": 16464.233975999945,
+        "kbar": 2.73712,
+        "methods": {
+          "canonical": {
+            "median_ms": 2950.709054999834,
+            "nodes": 30239,
+            "speedup": 5.57975512634907,
+            "stdev_ms": 420.7228496139523,
+            "visited": 2827.446
+          },
+          "canonical-freq": {
+            "median_ms": 2921.346127000106,
+            "nodes": 30239,
+            "speedup": 5.635838158248937,
+            "stdev_ms": 262.28762906571063,
+            "visited": 2827.446
+          },
+          "canonical-rev": {
+            "median_ms": 1839.2592179998246,
+            "nodes": 33103,
+            "speedup": 8.951557134999508,
+            "stdev_ms": 175.74408101470772,
+            "visited": 1791.776
+          },
+          "gryphon-alpha": {
+            "median_ms": 4454.15312099999,
+            "nodes": 35848,
+            "speedup": 3.696378083271552,
+            "stdev_ms": 618.1904259489083,
+            "visited": 4213.42
+          },
+          "gryphon-best": {
+            "median_ms": 2914.905654999984,
+            "nodes": 30239,
+            "speedup": 5.648290519371899,
+            "stdev_ms": 506.20774410125915,
+            "visited": 2827.446
+          },
+          "k-index": {
+            "median_ms": 10376.141078000046,
+            "speedup": 1.5867396031177856,
+            "stdev_ms": 601.8753240793596
+          },
+          "random": {
+            "median_ms": 6572.311314999979,
+            "nodes": 49302,
+            "speedup": 2.5050903992365123,
+            "stdev_ms": 634.6305271868106,
+            "visited": 5074.423
+          },
+          "range-first": {
+            "median_ms": 6044.807129499986,
+            "nodes": 43126,
+            "speedup": 2.723698808461707,
+            "stdev_ms": 1190.0603576847107,
+            "visited": 5551.458
+          }
+        },
+        "share": 0.7790451277254925,
+        "total_conds": 136856
+      }
+    },
+    "diverse": {
+      "1000": {
+        "avg_R": 197.109,
+        "bf_ms": 301.72873699996217,
+        "bf_std": 15.478587831376933,
+        "bf_us_per_event": 301.72873699996217,
+        "kbar": 1.792,
+        "methods": {
+          "canonical": {
+            "median_ms": 180.43079000005946,
+            "nodes": 822,
+            "speedup": 1.672268557932173,
+            "stdev_ms": 7.354324658921441,
+            "visited": 294.254
+          },
+          "canonical-freq": {
+            "median_ms": 182.3947235000105,
+            "nodes": 822,
+            "speedup": 1.6542624216864736,
+            "stdev_ms": 6.93112772569204,
+            "visited": 294.254
+          },
+          "canonical-rev": {
+            "median_ms": 91.64224100004503,
+            "nodes": 836,
+            "speedup": 3.2924635376366878,
+            "stdev_ms": 5.799410688840675,
+            "visited": 165.917
+          },
+          "gryphon-alpha": {
+            "median_ms": 184.110217500006,
+            "nodes": 915,
+            "speedup": 1.6388484088339765,
+            "stdev_ms": 5.026311581320933,
+            "visited": 302.459
+          },
+          "gryphon-best": {
+            "median_ms": 179.2045424999742,
+            "nodes": 970,
+            "speedup": 1.683711432705483,
+            "stdev_ms": 6.816171011238797,
+            "visited": 301.968
+          },
+          "k-index": {
+            "median_ms": 107.40569600000072,
+            "speedup": 2.8092433477639784,
+            "stdev_ms": 8.743959025288323
+          },
+          "random": {
+            "median_ms": 150.18412500000977,
+            "nodes": 1057,
+            "speedup": 2.009058793663728,
+            "stdev_ms": 4.064901504464312,
+            "visited": 249.557
+          },
+          "range-first": {
+            "median_ms": 187.53948950006816,
+            "nodes": 915,
+            "speedup": 1.6088810831483709,
+            "stdev_ms": 8.716158725129445,
+            "visited": 302.459
+          }
+        },
+        "share": 0.5412946428571428,
+        "total_conds": 1792
+      },
+      "10000": {
+        "avg_R": 2086.09,
+        "bf_ms": 3222.4539759998834,
+        "bf_std": 65.62033760695351,
+        "bf_us_per_event": 3222.4539759998834,
+        "kbar": 1.753,
+        "methods": {
+          "canonical": {
+            "median_ms": 1035.4368769999382,
+            "nodes": 4102,
+            "speedup": 3.1121684455904073,
+            "stdev_ms": 19.06342950343151,
+            "visited": 1341.025
+          },
+          "canonical-freq": {
+            "median_ms": 1038.4705065000617,
+            "nodes": 4102,
+            "speedup": 3.1030770309119915,
+            "stdev_ms": 19.659456895388765,
+            "visited": 1341.025
+          },
+          "canonical-rev": {
+            "median_ms": 757.1396795000283,
+            "nodes": 4767,
+            "speedup": 4.256089151380638,
+            "stdev_ms": 19.698655784550017,
+            "visited": 1054.261
+          },
+          "gryphon-alpha": {
+            "median_ms": 1054.96400800007,
+            "nodes": 4222,
+            "speedup": 3.05456295339288,
+            "stdev_ms": 9.795296770819869,
+            "visited": 1351.339
+          },
+          "gryphon-best": {
+            "median_ms": 1053.954127499992,
+            "nodes": 4319,
+            "speedup": 3.0574897824477736,
+            "stdev_ms": 16.583110650285597,
+            "visited": 1352.339
+          },
+          "k-index": {
+            "median_ms": 1196.0073225000087,
+            "speedup": 2.6943430156129833,
+            "stdev_ms": 23.772159858881075
+          },
+          "random": {
+            "median_ms": 1219.3813155000726,
+            "nodes": 6789,
+            "speedup": 2.6426958778504357,
+            "stdev_ms": 19.561261895506806,
+            "visited": 1532.288
+          },
+          "range-first": {
+            "median_ms": 1065.9692959999347,
+            "nodes": 4222,
+            "speedup": 3.0230270122152567,
+            "stdev_ms": 27.227265370321195,
+            "visited": 1351.339
+          }
+        },
+        "share": 0.7660011409013121,
+        "total_conds": 17530
+      },
+      "50000": {
+        "avg_R": 10433.379,
+        "bf_ms": 15949.352557499991,
+        "bf_std": 437.626910395238,
+        "bf_us_per_event": 15949.352557499991,
+        "kbar": 1.75352,
+        "methods": {
+          "canonical": {
+            "median_ms": 3039.68332799991,
+            "nodes": 13967,
+            "speedup": 5.247044128111382,
+            "stdev_ms": 437.5770180428738,
+            "visited": 3498.082
+          },
+          "canonical-freq": {
+            "median_ms": 3014.6104424999294,
+            "nodes": 13967,
+            "speedup": 5.290684438906691,
+            "stdev_ms": 230.15829434245984,
+            "visited": 3498.082
+          },
+          "canonical-rev": {
+            "median_ms": 2682.297229000028,
+            "nodes": 15595,
+            "speedup": 5.946154059684869,
+            "stdev_ms": 284.4018506759923,
+            "visited": 3481.992
+          },
+          "gryphon-alpha": {
+            "median_ms": 2937.515059500015,
+            "nodes": 14087,
+            "speedup": 5.429538992802535,
+            "stdev_ms": 419.38650750357664,
+            "visited": 3508.396
+          },
+          "gryphon-best": {
+            "median_ms": 3109.89323900003,
+            "nodes": 14184,
+            "speedup": 5.128585238067022,
+            "stdev_ms": 400.35321171426335,
+            "visited": 3509.396
+          },
+          "k-index": {
+            "median_ms": 8720.020798499945,
+            "speedup": 1.82904982981734,
+            "stdev_ms": 693.9454213311676
+          },
+          "random": {
+            "median_ms": 3961.6321345000642,
+            "nodes": 20239,
+            "speedup": 4.025954964017049,
+            "stdev_ms": 543.7764001270555,
+            "visited": 4308.987
+          },
+          "range-first": {
+            "median_ms": 3012.764989500056,
+            "nodes": 14087,
+            "speedup": 5.293925219220852,
+            "stdev_ms": 150.54248934677412,
+            "visited": 3508.396
+          }
+        },
+        "share": 0.8406975683197226,
+        "total_conds": 87676
+      }
+    },
+    "mixed": {
+      "1000": {
+        "avg_R": 91.816,
+        "bf_ms": 318.72797999994873,
+        "bf_std": 19.830342538803304,
+        "bf_us_per_event": 318.7279799999488,
+        "kbar": 2.0,
+        "methods": {
+          "canonical": {
+            "median_ms": 35.61787549983819,
+            "nodes": 607,
+            "speedup": 8.94853989821478,
+            "stdev_ms": 6.541598581730924,
+            "visited": 105.833
+          },
+          "canonical-freq": {
+            "median_ms": 36.708508000174334,
+            "nodes": 607,
+            "speedup": 8.682673237453155,
+            "stdev_ms": 3.0367793110855286,
+            "visited": 105.833
+          },
+          "canonical-rev": {
+            "median_ms": 175.4919699999391,
+            "nodes": 808,
+            "speedup": 1.8161969462195868,
+            "stdev_ms": 10.210422119087632,
+            "visited": 289.127
+          },
+          "gryphon-alpha": {
+            "median_ms": 144.21163499991962,
+            "nodes": 831,
+            "speedup": 2.21014053408469,
+            "stdev_ms": 10.30674438401644,
+            "visited": 287.048
+          },
+          "gryphon-best": {
+            "median_ms": 35.403557000108776,
+            "nodes": 606,
+            "speedup": 9.002710659806569,
+            "stdev_ms": 5.252016677806182,
+            "visited": 105.833
+          },
+          "k-index": {
+            "median_ms": 114.52281249989937,
+            "speedup": 2.7830959879738266,
+            "stdev_ms": 15.086787511717372
+          },
+          "random": {
+            "median_ms": 159.27453499989497,
+            "nodes": 893,
+            "speedup": 2.0011232806308863,
+            "stdev_ms": 15.609414952913852,
+            "visited": 294.455
+          },
+          "range-first": {
+            "median_ms": 121.61540400006743,
+            "nodes": 831,
+            "speedup": 2.6207862615805806,
+            "stdev_ms": 9.659832492166936,
+            "visited": 287.048
+          }
+        },
+        "share": 0.6965,
+        "total_conds": 2000
+      },
+      "10000": {
+        "avg_R": 915.578,
+        "bf_ms": 3312.845501499851,
+        "bf_std": 37.72062846093548,
+        "bf_us_per_event": 3312.845501499851,
+        "kbar": 2.0,
+        "methods": {
+          "canonical": {
+            "median_ms": 307.9816980000487,
+            "nodes": 4806,
+            "speedup": 10.756631069354409,
+            "stdev_ms": 23.09321904075306,
+            "visited": 878.827
+          },
+          "canonical-freq": {
+            "median_ms": 309.6759324998857,
+            "nodes": 4806,
+            "speedup": 10.697781628545105,
+            "stdev_ms": 10.588622242620607,
+            "visited": 878.827
+          },
+          "canonical-rev": {
+            "median_ms": 1495.9840775002249,
+            "nodes": 6169,
+            "speedup": 2.2144924878048062,
+            "stdev_ms": 29.22208403799445,
+            "visited": 1989.987
+          },
+          "gryphon-alpha": {
+            "median_ms": 1119.208497000045,
+            "nodes": 6221,
+            "speedup": 2.9599895911974277,
+            "stdev_ms": 14.751474756768076,
+            "visited": 2011.259
+          },
+          "gryphon-best": {
+            "median_ms": 308.1457410000894,
+            "nodes": 4805,
+            "speedup": 10.750904720435159,
+            "stdev_ms": 6.381338970601586,
+            "visited": 878.827
+          },
+          "k-index": {
+            "median_ms": 1151.8097380001109,
+            "speedup": 2.8762089711552097,
+            "stdev_ms": 41.68817309588772
+          },
+          "random": {
+            "median_ms": 1547.5410115000159,
+            "nodes": 6397,
+            "speedup": 2.1407158045451364,
+            "stdev_ms": 22.3956693484732,
+            "visited": 2019.151
+          },
+          "range-first": {
+            "median_ms": 1125.7779719999235,
+            "nodes": 6221,
+            "speedup": 2.94271657813187,
+            "stdev_ms": 18.78250843763349,
+            "visited": 2011.259
+          }
+        },
+        "share": 0.7597,
+        "total_conds": 20000
+      },
+      "50000": {
+        "avg_R": 4591.315,
+        "bf_ms": 16255.481587499844,
+        "bf_std": 64.75430239003177,
+        "bf_us_per_event": 16255.481587499844,
+        "kbar": 2.0,
+        "methods": {
+          "canonical": {
+            "median_ms": 1471.6137580001032,
+            "nodes": 18717,
+            "speedup": 11.046024474241634,
+            "stdev_ms": 31.526405807192663,
+            "visited": 3547.489
+          },
+          "canonical-freq": {
+            "median_ms": 1446.2550435000594,
+            "nodes": 18717,
+            "speedup": 11.239706067444512,
+            "stdev_ms": 23.496288312002484,
+            "visited": 3547.489
+          },
+          "canonical-rev": {
+            "median_ms": 3523.771939500193,
+            "nodes": 20570,
+            "speedup": 4.6130912745180375,
+            "stdev_ms": 33.430984665793076,
+            "visited": 5048.917
+          },
+          "gryphon-alpha": {
+            "median_ms": 2663.775272500061,
+            "nodes": 20610,
+            "speedup": 6.102422285887283,
+            "stdev_ms": 38.40169980312138,
+            "visited": 5059.46
+          },
+          "gryphon-best": {
+            "median_ms": 1457.9536960000041,
+            "nodes": 18716,
+            "speedup": 11.1495184189305,
+            "stdev_ms": 34.79754960601054,
+            "visited": 3547.489
+          },
+          "k-index": {
+            "median_ms": 8129.848115499954,
+            "speedup": 1.999481583980391,
+            "stdev_ms": 40.25934188375872
+          },
+          "random": {
+            "median_ms": 4161.179447999984,
+            "nodes": 23237,
+            "speedup": 3.9064601252207054,
+            "stdev_ms": 23.43838508826921,
+            "visited": 5493.734
+          },
+          "range-first": {
+            "median_ms": 2647.9181019999487,
+            "nodes": 20610,
+            "speedup": 6.138966902043618,
+            "stdev_ms": 21.377080213583056,
+            "visited": 5059.46
+          }
+        },
+        "share": 0.8128299999999999,
+        "total_conds": 100000
+      }
+    }
+  }
+}

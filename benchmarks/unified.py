@@ -22,6 +22,8 @@ Workloads:
 Hardware, 3 repeated runs, mean ± std, avg |R| all reported.
 """
 
+import json
+import os
 import platform
 import random
 import itertools
@@ -32,9 +34,8 @@ import time
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 
-from predicate_index import PredicateIndex
-from predicate_index.core import EQ, GTE, GT, IN, LT, LTE, NE, Condition, _OPERATORS
-from predicate_index.trie import PredicateTrie, _TrieNode
+from predicate_index.core import EQ, GTE, GT, IN, LT, LTE, NE, Condition
+from predicate_index.trie import PredicateTrie
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Operator helpers ($ prefix, as used in raw predicate dicts)
@@ -76,14 +77,17 @@ def compute_freq_map(preds: list[dict]) -> dict:
     counts: dict = defaultdict(int)
     n = len(preds)
     for p in preds:
+        present = set()
         for attr, spec in p.items():
             if not isinstance(spec, dict):
                 spec = {"$eq": spec}
             for dollar_op in spec:
                 op = _OP_MAP.get(dollar_op, dollar_op)
                 tier = _CANON_ORDER.get(op, 9)
-                counts[(attr, tier)] += 1
-    return {k: v / n for k, v in counts.items()}
+                present.add((attr, tier))
+        for key in present:
+            counts[key] += 1
+    return {k: v / n for k, v in counts.items()} if n else {}
 
 
 class VariantTrie(PredicateTrie):
@@ -394,45 +398,20 @@ def generate_events(n: int) -> list[dict]:
 # ──────────────────────────────────────────────────────────────────────────────
 
 def count_nodes_visited(trie, events: list[dict]) -> float:
-    """
-    Average trie nodes visited during matching, across all events.
-    Deterministic (no timing noise); directly tests Proposition 4 / Theorem 2.
-    Includes root in the count.
-    """
+    """nodes entered by Traverse, including root"""
     def traverse_count(node, event: dict) -> int:
         count = 1
         for attr, branch in node.branches.items():
-            if attr not in event:
-                continue
-            v = event[attr]
-            child = branch.eq.get(v)
-            if child:
-                count += traverse_count(child, event)
-            for fset, child in branch.in_sets:
-                if v in fset:
-                    count += traverse_count(child, event)
-            if branch.gt:
-                keys = [t for t, _ in branch.gt]
-                for i in range(bisect_left(keys, v)):
-                    count += traverse_count(branch.gt[i][1], event)
-            if branch.gte:
-                keys = [t for t, _ in branch.gte]
-                for i in range(bisect_right(keys, v)):
-                    count += traverse_count(branch.gte[i][1], event)
-            if branch.lt:
-                keys = [t for t, _ in branch.lt]
-                for i in range(bisect_right(keys, v), len(branch.lt)):
-                    count += traverse_count(branch.lt[i][1], event)
-            if branch.lte:
-                keys = [t for t, _ in branch.lte]
-                for i in range(bisect_left(keys, v), len(branch.lte)):
-                    count += traverse_count(branch.lte[i][1], event)
-            for excl, child in branch.ne.items():
-                if v != excl:
-                    count += traverse_count(child, event)
+            if attr in event:
+                count += sum(
+                    traverse_count(child, event)
+                    for child in branch.find_matching(event[attr])
+                )
         return count
 
-    return sum(traverse_count(trie._root, e) for e in events) / len(events)
+    if not events:
+        return 0.0
+    return sum(traverse_count(trie._root, event) for event in events) / len(events)
 
 
 def interleaved_timing(methods: list[tuple], events: list[dict],
@@ -457,21 +436,6 @@ def interleaved_timing(methods: list[tuple], events: list[dict],
                statistics.stdev(times) if len(times) > 1 else 0.0)
         for name, times in all_times.items()
     }
-
-
-    t0 = time.perf_counter()
-    for p in preds:
-        idx.add(p)
-    build_ms = (time.perf_counter() - t0) * 1000
-
-    times = []
-    for _ in range(n_runs):
-        t0 = time.perf_counter()
-        for e in events:
-            idx.match(e)
-        times.append((time.perf_counter() - t0) * 1000)
-
-    return build_ms, statistics.mean(times), statistics.stdev(times) if n_runs > 1 else 0.0
 
 
 def brute_force_run(preds, events, n_runs=3):
@@ -545,6 +509,8 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
     bf_ms  = statistics.median(bf_times)
     bf_std = statistics.stdev(bf_times) if n_runs > 1 else 0.0
     avg_R  = sum(len(r) for r in bf_results) / n_events
+    total_conds = sum(len(conditions) for conditions in raw)
+    kbar = total_conds / len(raw) if raw else 0.0
 
     # ── All index methods ──────────────────────────────────────────
     attr_order = (_GRYPHON_BEST_CLUSTERED if workload == "clustered"
@@ -596,6 +562,32 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
     # ── Interleaved timing (median over n_runs shuffled repetitions) ─
     timing = interleaved_timing(methods, events, n_runs)
 
+    methods_result = {}
+    for name, _ in methods:
+        median_ms, stdev_ms = timing[name]
+        result = {
+            "median_ms": median_ms,
+            "stdev_ms": stdev_ms,
+            "speedup": bf_ms / median_ms if median_ms > 0 else 0.0,
+        }
+        if name in node_counts:
+            result["nodes"] = node_counts[name]
+            result["visited"] = visited[name]
+        methods_result[name] = result
+
+    share = (1 - node_counts["canonical"] / total_conds
+             if total_conds else 0.0)
+    workload_result = {
+        "bf_ms": bf_ms,
+        "bf_std": bf_std,
+        "bf_us_per_event": bf_ms * 1000 / n_events,
+        "avg_R": avg_R,
+        "kbar": kbar,
+        "total_conds": total_conds,
+        "share": share,
+        "methods": methods_result,
+    }
+
     # ── Print ──────────────────────────────────────────────────────
     W = 20
     print(f"\n  [{workload}]  N={n:,}  events={n_events}  "
@@ -607,13 +599,13 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
           f"{'—':>10}  {'—':>8}  ({bf_ms*1000/n_events:.0f}µs/event)")
     for name, idx in methods:
         m, s = timing[name]
-        sp = bf_ms / m if m > 0 else float("inf")
+        sp = methods_result[name]["speedup"]
         vis_str = f"{visited[name]:.1f}" if name in visited else "—"
         nc_str  = f"{node_counts[name]:,}" if name in node_counts else "—"
         print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  {sp:>7.1f}×  "
               f"{vis_str:>10}  {nc_str:>8}")
 
-    return bf_ms, timing, avg_R, node_counts, visited
+    return workload_result
 
 
 def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int = 10):
@@ -640,6 +632,7 @@ def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int =
                 for e in evts]
 
     W = 20
+    results = {}
     for alias in ["latency", "alatency", "zlatency"]:
         random.seed(42)
         preds_orig = generate_mixed(n)
@@ -663,6 +656,7 @@ def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int =
                  if all(a in e and _OPS_DOLLAR[op](e[a], v) for a, op, v in c)]
             bf_times.append((time.perf_counter() - t0) * 1000)
         bf_ms = statistics.median(bf_times)
+        bf_std = statistics.stdev(bf_times) if n_runs > 1 else 0.0
 
         freq_map = compute_freq_map(preds)
         methods = [
@@ -677,24 +671,38 @@ def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int =
                 idx.add(p)
         timing = interleaved_timing(methods, events, n_runs)
 
+        method_results = {}
         print(f"\n  attr alias='{alias}'  brute(median)={bf_ms:.0f}ms")
-        print(f"  {'─'*W} {'Match (ms±σ)':>16}  {'Speedup':>8}  {'Visited/ev':>10}")
+        print(f"  {'─'*W} {'Match (ms±σ)':>16}  {'Speedup':>8}  "
+              f"{'Visited/ev':>10}  {'Nodes':>8}")
         for name, idx in methods:
             m, s = timing[name]
             sp = bf_ms / m if m > 0 else float("inf")
-            vis_str = f"{count_nodes_visited(idx, events):.1f}"
-            print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  {sp:>7.1f}×  {vis_str:>10}")
+            visited = count_nodes_visited(idx, events)
+            nodes = idx.node_count()
+            method_results[name] = {
+                "median_ms": m,
+                "stdev_ms": s,
+                "speedup": sp,
+                "visited": visited,
+                "nodes": nodes,
+            }
+            print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  "
+                  f"{sp:>7.1f}×  {visited:>10.1f}  {nodes:>8,}")
+        results[alias] = {
+            "bf_ms": bf_ms,
+            "bf_std": bf_std,
+            "methods": method_results,
+        }
+    return results
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Hardware info
 # ──────────────────────────────────────────────────────────────────────────────
 
-def print_hardware():
-    print("\n  Hardware / environment")
-    print(f"  Python  : {sys.version.split()[0]}")
-    print(f"  OS      : {platform.system()} {platform.release()}")
-    print(f"  Machine : {platform.machine()}")
+def hardware_info() -> dict:
+    cpu = platform.processor() or "unknown"
     try:
         if platform.system() == "Darwin":
             cpu = subprocess.check_output(
@@ -705,11 +713,35 @@ def print_hardware():
             with open("/proc/cpuinfo") as f:
                 m = re.search(r"model name\s+:\s+(.+)", f.read())
             cpu = m.group(1).strip() if m else "unknown"
-        else:
-            cpu = platform.processor()
-        print(f"  CPU     : {cpu}")
     except Exception:
-        print(f"  CPU     : {platform.processor() or 'unknown'}")
+        pass
+    return {
+        "python": sys.version.split()[0],
+        "os": f"{platform.system()} {platform.release()}",
+        "machine": platform.machine(),
+        "cpu": cpu,
+    }
+
+
+def print_hardware(info: dict) -> None:
+    print("\n  Hardware / environment")
+    print(f"  Python  : {info['python']}")
+    print(f"  OS      : {info['os']}")
+    print(f"  Machine : {info['machine']}")
+    print(f"  CPU     : {info['cpu']}")
+
+
+def git_commit_hash() -> str | None:
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int = 10):
@@ -719,7 +751,7 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
     at a time.  See §6.2 of the paper.
     """
     print(f"\n{'━'*72}")
-    print(f"  SPLIT-TIER DIAGNOSTIC: which tier drives the mixed speedup?")
+    print("  SPLIT-TIER DIAGNOSTIC: which tier drives the mixed speedup?")
     print(f"  (mixed, N={n:,})")
     print(f"{'━'*72}")
 
@@ -740,9 +772,10 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
         t0 = time.perf_counter()
         for e in events:
             [pid for pid, c in enumerate(raw)
-             if all(a in e and _OPS_DOLLAR[op](e[a], v) for a, op, v in c)]
+                 if all(a in e and _OPS_DOLLAR[op](e[a], v) for a, op, v in c)]
         bf_times.append((time.perf_counter() - t0) * 1000)
     bf_ms = statistics.median(bf_times)
+    bf_std = statistics.stdev(bf_times) if n_runs > 1 else 0.0
 
     freq_map = compute_freq_map(preds)
 
@@ -758,144 +791,267 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
             idx.add(p)
 
     timing = interleaved_timing(methods, events, n_runs)
+    canonical_sorted = methods[0][1]._sorted_cache
+    variants = {}
 
     W = 22
     print(f"\n  brute-force (median) {bf_ms:.0f}ms  ({bf_ms*1000/n_events:.0f}µs/event)")
-    print(f"  {'─'*W} {'Match (ms±σ)':>16}  {'Speedup':>8}  {'Visited/ev':>10}")
+    print(f"  {'─'*W} {'Match (ms±σ)':>16}  {'Speedup':>8}  "
+          f"{'Visited/ev':>10}  {'Nodes':>8}  {'Reordered':>10}")
     for name, idx in methods:
         m, s = timing[name]
         sp = bf_ms / m if m > 0 else float("inf")
-        vis = count_nodes_visited(idx, events)
-        print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  {sp:>7.1f}×  {vis:>10.1f}")
+        visited = count_nodes_visited(idx, events)
+        nodes = idx.node_count()
+        reordered = sum(
+            canonical_sorted[pid] != idx._sorted_cache[pid]
+            for pid in canonical_sorted
+        )
+        variants[name] = {
+            "median_ms": m,
+            "stdev_ms": s,
+            "speedup": sp,
+            "visited": visited,
+            "nodes": nodes,
+            "reordered": reordered,
+        }
+        print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  "
+              f"{sp:>7.1f}×  {visited:>10.1f}  {nodes:>8,}  {reordered:>10,}")
 
+    return {
+        "bf_ms": bf_ms,
+        "bf_std": bf_std,
+        "variants": variants,
+        "freq_map": freq_map,
+    }
 
 # ──────────────────────────────────────────────────────────────────────────────
 # LaTeX table generation
 # ──────────────────────────────────────────────────────────────────────────────
 
-def generate_latex_tables(results: dict, outdir: str = ".") -> None:
-    """
-    Write LaTeX snippet files that can be \\input into main.tex.
-    results: {(workload, n): {method: (speedup, visited, nodes, bf_ms, avg_R)}}
-    """
-    import os
-    os.makedirs(outdir, exist_ok=True)
+def latex_int(value: float | int) -> str:
+    return f"{int(round(value)):,}".replace(",", "{,}")
 
+
+def latex_escape(value: str) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+        "~": r"\textasciitilde{}",
+        "^": r"\textasciicircum{}",
+    }
+    return "".join(replacements.get(char, char) for char in str(value))
+
+
+def freq_for_json(freq_map: dict) -> dict:
+    tier_names = {0: "eq", 1: "range", 2: "ne", 9: "other"}
+    result = {}
+    for (attr, tier), fraction in sorted(freq_map.items()):
+        result.setdefault(attr, {})[tier_names.get(tier, str(tier))] = fraction
+    return result
+
+
+def write_tex_file(outdir: str, filename: str, lines: list[str]) -> None:
+    with open(os.path.join(outdir, filename), "w", encoding="utf-8") as output:
+        output.write("% AUTO-GENERATED by unified.py — do not edit manually\n")
+        output.write("\n".join(lines) + "\n")
+
+
+def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> None:
+    os.makedirs(outdir, exist_ok=True)
     workloads = ["diverse", "clustered", "mixed"]
     sizes = [1_000, 10_000, 50_000]
-    wl_labels = {
-        "diverse":   r"\makecell[l]{Diverse\\(\VAR{diverse_1k_bf}\,\textmu s/ev\,@\,1k)}",
-        "clustered": r"\makecell[l]{Clustered\\(\VAR{clustered_1k_bf}\,\textmu s/ev\,@\,1k)}",
-        "mixed":     r"\makecell[l]{Mixed\\(\VAR{mixed_1k_bf}\,\textmu s/ev\,@\,1k)}",
-    }
-
     methods_t1 = ["k-index", "gryphon-alpha", "gryphon-best",
                   "range-first", "random", "canonical", "canonical-freq"]
 
-    # ── Table 1 rows ──────────────────────────────────────────────────────────
     t1_lines = []
-    for wl in workloads:
-        bf_1k = results.get((wl, 1_000), {}).get("_bf_ms", 200)
-        label = (f"\\makecell[l]{{{wl.capitalize()}\\\\"
-                 f"({int(bf_1k*1000/1000)}\\,\\textmu s/ev\\,@\\,1k)}}")
-        t1_lines.append(f"\\multirow{{3}}{{*}}{{{label}}}")
+    for workload_index, wl in enumerate(workloads):
+        bf_us = int(round(results["workloads"][wl]["1000"]["bf_us_per_event"]))
+        label = (f"\\multirow{{3}}{{*}}{{\\makecell[l]{{{wl.capitalize()}\\\\"
+                 f"({bf_us}\\,\\textmu s/ev\\,@\\,1k)}}}}")
         for i, n in enumerate(sizes):
-            key = (wl, n)
-            avg_R = results.get(key, {}).get("_avg_R", 0)
-            avg_R_str = (f"{avg_R:,.0f}" if avg_R >= 1000
-                         else f"{int(avg_R)}")
-            row = f" & {n:,} & {avg_R_str}"
-            for m in methods_t1:
-                sp = results.get(key, {}).get(m, {}).get("speedup", 0)
-                bold_open  = r"\textbf{" if m == "canonical-freq" else ""
-                bold_close = "}" if m == "canonical-freq" else ""
-                row += f" & {bold_open}{sp:.1f}$\\times${bold_close}"
-            row += r" \\"
-            t1_lines.append(row)
-            if i < 2:
-                pass  # no midrule within workload
-        t1_lines.append(r"\midrule")
-    # Remove last \midrule (before \bottomrule)
-    if t1_lines and t1_lines[-1] == r"\midrule":
-        t1_lines.pop()
+            workload_result = results["workloads"][wl][str(n)]
+            row = label if i == 0 else ""
+            row += f" & {latex_int(n)} & {latex_int(workload_result['avg_R'])}"
+            for method in methods_t1:
+                speedup = workload_result["methods"][method]["speedup"]
+                if method == "canonical-freq":
+                    row += f" & \\textbf{{{speedup:.1f}$\\times$}}"
+                else:
+                    row += f" & {speedup:.1f}$\\times$"
+            t1_lines.append(row + r" \\")
+        if workload_index < len(workloads) - 1:
+            t1_lines.append(r"\midrule")
+    write_tex_file(outdir, "table1_rows.tex", t1_lines)
 
-    with open(os.path.join(outdir, "table1_rows.tex"), "w") as f:
-        f.write("% AUTO-GENERATED by unified.py — do not edit manually\n")
-        f.write("\n".join(t1_lines) + "\n")
-
-    # ── Table 3 rows: node counts + visited/ev ────────────────────────────────
     t3_lines = []
-    for wl in workloads:
-        t3_lines.append(f"\\multirow{{3}}{{*}}{{{wl.capitalize()}}}")
+    node_methods = ["canonical", "canonical-freq", "canonical-rev", "gryphon-best"]
+    for workload_index, wl in enumerate(workloads):
         for i, n in enumerate(sizes):
-            key = (wl, n)
-            kbar = results.get(key, {}).get("_kbar", 0)
-            maxnk = int(kbar * n)
-            canon_n  = results.get(key, {}).get("canonical",      {}).get("nodes", 0)
-            cfreq_n  = results.get(key, {}).get("canonical-freq",  {}).get("nodes", 0)
-            gbest_n  = results.get(key, {}).get("gryphon-best",    {}).get("nodes", 0)
-            canon_v  = results.get(key, {}).get("canonical",      {}).get("visited", 0)
-            cfreq_v  = results.get(key, {}).get("canonical-freq",  {}).get("visited", 0)
-            share    = (1 - canon_n / maxnk) * 100 if maxnk > 0 else 0
-            row = (f" & {n:,} & {kbar:.2f} & {maxnk:,} "
-                   f"& {canon_n:,} & {cfreq_n:,} & {int(share)}\\% "
-                   f"& {gbest_n:,} "
-                   f"& {canon_v:.1f} & {cfreq_v:.1f}")
-            row += r" \\"
-            t3_lines.append(row)
-        t3_lines.append(r"\midrule")
-    if t3_lines and t3_lines[-1] == r"\midrule":
-        t3_lines.pop()
+            workload_result = results["workloads"][wl][str(n)]
+            first = f"\\multirow{{3}}{{*}}{{{wl.capitalize()}}}" if i == 0 else ""
+            row = (f"{first} & {latex_int(n)} & {workload_result['kbar']:.2f} "
+                   f"& {int(round(workload_result['share'] * 100))}\\%")
+            for method in node_methods:
+                row += f" & {latex_int(workload_result['methods'][method]['nodes'])}"
+            for method in node_methods:
+                row += f" & {latex_int(workload_result['methods'][method]['visited'])}"
+            t3_lines.append(row + r" \\")
+        if workload_index < len(workloads) - 1:
+            t3_lines.append(r"\midrule")
+    write_tex_file(outdir, "table3_rows.tex", t3_lines)
 
-    with open(os.path.join(outdir, "table3_rows.tex"), "w") as f:
-        f.write("% AUTO-GENERATED by unified.py — do not edit manually\n")
-        f.write("\n".join(t3_lines) + "\n")
+    rename_lines = []
+    for method, label in [
+        ("canonical", "Canonical (alphabetical)"),
+        ("canonical-freq", "Canonical-freq"),
+        ("gryphon-best", "Gryphon-best (fixed)"),
+    ]:
+        row = [label]
+        for alias in ["latency", "alatency"]:
+            metrics = results["renaming"][alias]["methods"][method]
+            row.extend([
+                f"{metrics['speedup']:.1f}$\\times$",
+                latex_int(metrics["visited"]),
+            ])
+        rename_lines.append(" & ".join(row) + r" \\")
+    write_tex_file(outdir, "table_renaming_rows.tex", rename_lines)
 
-    print(f"\n  [LaTeX tables written to {outdir}/table1_rows.tex and table3_rows.tex]")
+    split_lines = []
+    split_names = [
+        "canonical",
+        "canonical-rev-both",
+        "canonical-rev-EQ",
+        "canonical-rev-range",
+        "canonical-freq",
+    ]
+    for name in split_names:
+        metrics = results["split_tier"]["variants"][name]
+        split_lines.append(
+            f"{name} & {metrics['speedup']:.1f}$\\times$ "
+            f"& {latex_int(metrics['visited'])} & {latex_int(metrics['nodes'])} "
+            f"& {latex_int(metrics['reordered'])} " + r"\\"
+        )
+    write_tex_file(outdir, "table_splittier_rows.tex", split_lines)
+
+    macro_lines = [
+        r"\makeatletter",
+        r"\providecommand{\R}[1]{\ifcsname r@#1\endcsname\csname r@#1\endcsname\else\PackageError{results}{Unknown result key #1}{}\fi}",
+        r"\makeatother",
+    ]
+
+    def add_macro(key: str, value: str) -> None:
+        macro_lines.append(
+            f"\\expandafter\\def\\csname r@{key}\\endcsname{{{value}}}"
+        )
+
+    for wl in workloads:
+        for n in sizes:
+            workload_result = results["workloads"][wl][str(n)]
+            prefix = f"{wl}/{n}"
+            for method, metrics in workload_result["methods"].items():
+                add_macro(f"{prefix}/{method}/speedup", f"{metrics['speedup']:.1f}")
+                if "visited" in metrics:
+                    add_macro(f"{prefix}/{method}/visited", latex_int(metrics["visited"]))
+                    add_macro(f"{prefix}/{method}/nodes", latex_int(metrics["nodes"]))
+            add_macro(f"{prefix}/bf-us", latex_int(workload_result["bf_us_per_event"]))
+            add_macro(f"{prefix}/avgR", latex_int(workload_result["avg_R"]))
+            add_macro(f"{prefix}/kbar", f"{workload_result['kbar']:.2f}")
+            add_macro(f"{prefix}/share", str(int(round(workload_result["share"] * 100))))
+
+    for alias, alias_result in results["renaming"].items():
+        for method, metrics in alias_result["methods"].items():
+            prefix = f"rename/{alias}/{method}"
+            add_macro(f"{prefix}/speedup", f"{metrics['speedup']:.1f}")
+            add_macro(f"{prefix}/visited", latex_int(metrics["visited"]))
+            add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
+
+    for variant, metrics in results["split_tier"]["variants"].items():
+        prefix = f"split/{variant}"
+        add_macro(f"{prefix}/speedup", f"{metrics['speedup']:.1f}")
+        add_macro(f"{prefix}/visited", latex_int(metrics["visited"]))
+        add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
+        add_macro(f"{prefix}/reordered", latex_int(metrics["reordered"]))
+
+    for attr, tiers in results["freq"].items():
+        for tier, fraction in tiers.items():
+            add_macro(f"freq/{attr}/{tier}", f"{fraction * 100:.1f}")
+    for key in ["python", "cpu", "os"]:
+        add_macro(f"hw/{key}", latex_escape(results["hardware"][key]))
+
+    write_tex_file(outdir, "results_macros.tex", macro_lines)
+    print(f"\n  [LaTeX files written to {outdir}]")
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Main
 # ──────────────────────────────────────────────────────────────────────────────
 
-def main():
-    N_RUNS   = 10
-    N_EVENTS = 1000
-
+def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
+    hardware = hardware_info()
     print("=" * 72)
     print("  Unified Benchmark — PredicateTrie")
     print("=" * 72)
-    print_hardware()
+    print_hardware(hardware)
 
-    # Collect structured results for LaTeX generation
-    all_results: dict = {}
+    all_results = {
+        "hardware": hardware,
+        "seeds": {"predicates": 42, "events": 99},
+        "n_runs": n_runs,
+        "n_events": n_events,
+        "git_commit": git_commit_hash(),
+        "workloads": {},
+        "renaming": {},
+        "split_tier": {},
+        "freq": {},
+    }
 
     for workload in ["diverse", "clustered", "mixed"]:
         print(f"\n{'━'*72}")
         print(f"  WORKLOAD: {workload.upper()}")
         print(f"{'━'*72}")
+        all_results["workloads"][workload] = {}
         for n in [1_000, 10_000, 50_000]:
-            bf_ms, timing, avg_R, node_counts, visited = run_workload(
-                workload, n, N_EVENTS, N_RUNS)
-            key = (workload, n)
-            all_results[key] = {"_bf_ms": bf_ms, "_avg_R": avg_R}
-            # Compute avg k-bar from node counts
-            avg_k = node_counts.get("canonical", 0) / n if n > 0 else 0
-            all_results[key]["_kbar"] = avg_k
-            for name, (med, _) in timing.items():
-                sp = bf_ms / med if med > 0 else 0
-                all_results[key][name] = {
-                    "speedup": sp,
-                    "nodes":   node_counts.get(name, 0),
-                    "visited": visited.get(name, 0),
-                }
+            all_results["workloads"][workload][str(n)] = run_workload(
+                workload, n, n_events, n_runs)
 
-    run_renaming_robustness(n=50_000, n_events=N_EVENTS, n_runs=N_RUNS)
-    run_split_tier_diagnostic(n=50_000, n_events=N_EVENTS, n_runs=N_RUNS)
-    print()
+    all_results["renaming"] = run_renaming_robustness(
+        n=50_000, n_events=n_events, n_runs=n_runs)
+    split_results = run_split_tier_diagnostic(
+        n=50_000, n_events=n_events, n_runs=n_runs)
+    all_results["freq"] = freq_for_json(split_results.pop("freq_map"))
+    all_results["split_tier"] = split_results
+    return all_results
 
-    # Write LaTeX tables
-    generate_latex_tables(all_results, outdir="benchmarks/latex_tables")
+
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run or export PredicateTrie benchmarks")
+    parser.add_argument("--outdir", default="benchmarks/results")
+    parser.add_argument(
+        "--from-json",
+        metavar="PATH",
+        help="regenerate LaTeX tables and macros from an existing results.json",
+    )
+    args = parser.parse_args(argv)
+    os.makedirs(args.outdir, exist_ok=True)
+
+    if args.from_json:
+        with open(args.from_json, encoding="utf-8") as source:
+            results = json.load(source)
+    else:
+        results = run_benchmarks()
+        with open(os.path.join(args.outdir, "results.json"), "w", encoding="utf-8") as output:
+            json.dump(results, output, indent=2, sort_keys=True)
+            output.write("\n")
+    generate_latex_tables(results, outdir=args.outdir)
 
 
 if __name__ == "__main__":
