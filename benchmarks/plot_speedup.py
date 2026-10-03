@@ -17,6 +17,7 @@ WORKLOADS = [
 SIZES = [1_000, 10_000, 50_000]
 METHODS = [
     ("canonical-freq", "canonical-freq", "#d1495b", "-", 2.4),
+    ("canonical-sel", "canonical-sel", "#606c38", "-.", 1.5),
     ("canonical", "canonical", "#30638e", "-", 1.5),
     ("canonical-rev", "canonical-rev", "#7768ae", "--", 1.5),
     ("gryphon-best", "gryphon-best", "#edae49", "-", 1.5),
@@ -54,7 +55,7 @@ def plot_results(results_path: Path) -> tuple[Path, Path]:
 
     axes[0].set_ylabel("Speedup over brute force")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=5, frameon=False)
+    fig.legend(handles, labels, loc="lower center", ncol=6, frameon=False)
     fig.tight_layout(rect=(0, 0.18, 1, 1))
 
     pdf_path = results_path.parent / "speedup_chart.pdf"

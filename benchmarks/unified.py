@@ -32,7 +32,7 @@ import subprocess
 import sys
 import time
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from predicate_index.core import EQ, GTE, GT, IN, LT, LTE, NE, Condition
 from predicate_index.trie import PredicateTrie
@@ -95,12 +95,14 @@ class VariantTrie(PredicateTrie):
 
     def __init__(self, ordering: str, attr_order: dict | None = None,
                  reverse_tiebreak: bool = False,
-                 freq_map: dict | None = None) -> None:
+                 freq_map: dict | None = None,
+                 sel_map: dict | None = None) -> None:
         super().__init__()
         self._ordering        = ordering
         self._attr_order      = attr_order or {}
         self._reverse_tiebreak = reverse_tiebreak
         self._freq_map        = freq_map or {}
+        self._sel_map         = sel_map or {}
 
     def add(self, conditions: dict, mode: str = "and", metadata=None) -> int:
         pred_id = self._next_id
@@ -142,6 +144,16 @@ class VariantTrie(PredicateTrie):
                     _CANON_ORDER.get(c.operator, 9),
                     -self._freq_map.get(
                         (c.attribute, _CANON_ORDER.get(c.operator, 9)), 0.0),
+                    c.attribute,
+                    c.operator,
+                ),
+            )
+        elif self._ordering == "canonical-sel":
+            sorted_conds = sorted(
+                parsed,
+                key=lambda c: (
+                    _CANON_ORDER.get(c.operator, 9),
+                    self._sel_map.get((c.attribute, c.operator), 1.0),
                     c.attribute,
                     c.operator,
                 ),
@@ -309,6 +321,8 @@ class KIndexCounting:
 
 REGIONS = ["us-east", "us-west", "eu-west", "eu-east", "ap-south"]
 ENVS    = ["production", "staging", "development"]
+SEL_SAMPLE_SEED = 7
+SEL_SAMPLE_SIZE = 1000
 
 
 def generate_diverse(n: int) -> list[dict]:
@@ -393,6 +407,95 @@ def generate_events(n: int) -> list[dict]:
     ]
 
 
+def generate_selectivity_sample() -> list[dict]:
+    state = random.getstate()
+    try:
+        random.seed(SEL_SAMPLE_SEED)
+        return generate_events(SEL_SAMPLE_SIZE)
+    finally:
+        random.setstate(state)
+
+
+def estimate_pass_rates(
+        preds: list[dict], sample_events: list[dict]) -> dict[tuple[str, str], float]:
+    condition_values: dict[tuple[str, str], list] = defaultdict(list)
+    for pred in preds:
+        for attr, spec in pred.items():
+            if not isinstance(spec, dict):
+                spec = {"$eq": spec}
+            for dollar_op, value in spec.items():
+                internal_op = _OP_MAP.get(dollar_op, dollar_op)
+                condition_values[(attr, internal_op)].append(value)
+
+    values_by_attr: dict[str, list] = defaultdict(list)
+    for event in sample_events:
+        for attr, value in event.items():
+            values_by_attr[attr].append(value)
+    sorted_by_attr = {
+        attr: sorted(values) for attr, values in values_by_attr.items()
+    }
+    counts_by_attr = {
+        attr: Counter(values) for attr, values in values_by_attr.items()
+    }
+    sample_size = len(sample_events)
+
+    def condition_fraction(attr: str, operator: str, value) -> float:
+        ordered = sorted_by_attr.get(attr, [])
+        counts = counts_by_attr.get(attr, {})
+        present_count = len(ordered)
+        if not sample_size:
+            return 0.0
+        if operator == EQ:
+            matched = counts.get(value, 0)
+        elif operator == NE:
+            matched = present_count - counts.get(value, 0)
+        elif operator == GT:
+            matched = present_count - bisect_right(ordered, value)
+        elif operator == GTE:
+            matched = present_count - bisect_left(ordered, value)
+        elif operator == LT:
+            matched = bisect_left(ordered, value)
+        elif operator == LTE:
+            matched = bisect_right(ordered, value)
+        elif operator == IN:
+            members = set(value)
+            matched = sum(
+                count for sample_value, count in counts.items()
+                if sample_value in members
+            )
+        elif operator in ("$nin", "nin"):
+            members = set(value)
+            matched = present_count - sum(
+                count for sample_value, count in counts.items()
+                if sample_value in members
+            )
+        else:
+            dollar_op = next(
+                (key for key, internal in _OP_MAP.items()
+                 if internal == operator),
+                operator,
+            )
+            predicate = _OPS_DOLLAR[dollar_op]
+            matched = sum(
+                1 for event in sample_events
+                if attr in event and predicate(event[attr], value)
+            )
+        return matched / sample_size
+
+    return {
+        key: sum(condition_fraction(key[0], key[1], value) for value in values)
+        / len(values)
+        for key, values in condition_values.items()
+    }
+
+
+def selectivity_map_for_json(sel_map: dict[tuple[str, str], float]) -> dict:
+    result: dict[str, dict[str, float]] = {}
+    for (attr, operator), fraction in sel_map.items():
+        result.setdefault(attr, {})[operator.removeprefix("$")] = fraction
+    return result
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Benchmark runner
 # ──────────────────────────────────────────────────────────────────────────────
@@ -471,7 +574,8 @@ def brute_force_run(preds, events, n_runs=3):
             all_results)
 
 
-def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
+def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10,
+                 return_sel_map: bool = False):
     gen_fn = {"diverse": generate_diverse,
               "clustered": generate_clustered,
               "mixed": generate_mixed}[workload]
@@ -480,6 +584,8 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
     preds = gen_fn(n)
     random.seed(99)
     events = generate_events(n_events)
+    sel_sample = generate_selectivity_sample()
+    sel_map = estimate_pass_rates(preds, sel_sample)
 
     # ── Brute force (separate; too slow to interleave at N=50k) ────
     bf_times = []
@@ -526,6 +632,7 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
         ("canonical",      VariantTrie("canonical")),
         ("canonical-rev",  VariantTrie("canonical", reverse_tiebreak=True)),
         ("canonical-freq", VariantTrie("canonical-freq", freq_map=freq_map)),
+        ("canonical-sel",  VariantTrie("canonical-sel", sel_map=sel_map)),
     ]
 
     # ── Build phase ────────────────────────────────────────────────
@@ -537,6 +644,7 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
     for check_name, check_ordering, check_kwargs in [
         ("canonical",      "canonical",      {}),
         ("canonical-freq", "canonical-freq", {"freq_map": freq_map}),
+        ("canonical-sel",  "canonical-sel",  {"sel_map": sel_map}),
     ]:
         chk_idx = VariantTrie(check_ordering, **check_kwargs)
         for p in preds:
@@ -605,6 +713,8 @@ def run_workload(workload: str, n: int, n_events: int = 1000, n_runs: int = 10):
         print(f"  {name:<{W}} {m:>8.1f}±{s:>4.1f}ms  {sp:>7.1f}×  "
               f"{vis_str:>10}  {nc_str:>8}")
 
+    if return_sel_map:
+        return workload_result, sel_map
     return workload_result
 
 
@@ -640,6 +750,9 @@ def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int =
         random.seed(99)
         events_orig = generate_events(n_events)
         events = rename_events(events_orig, "latency", alias)
+        sel_sample_orig = generate_selectivity_sample()
+        sel_sample = rename_events(sel_sample_orig, "latency", alias)
+        sel_map = estimate_pass_rates(preds, sel_sample)
 
         bf_times = []
         raw = []
@@ -662,6 +775,7 @@ def run_renaming_robustness(n: int = 50_000, n_events: int = 1000, n_runs: int =
         methods = [
             ("canonical",      VariantTrie("canonical")),
             ("canonical-freq", VariantTrie("canonical-freq", freq_map=freq_map)),
+            ("canonical-sel",  VariantTrie("canonical-sel", sel_map=sel_map)),
             ("gryphon-best",   VariantTrie("gryphon-best",
                                            {k if k != "latency" else alias: v
                                             for k, v in _GRYPHON_BEST_MIXED.items()})),
@@ -759,6 +873,8 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
     preds = generate_mixed(n)
     random.seed(99)
     events = generate_events(n_events)
+    sel_sample = generate_selectivity_sample()
+    sel_map = estimate_pass_rates(preds, sel_sample)
 
     bf_times = []
     raw = []
@@ -785,6 +901,7 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
         ("canonical-rev-EQ",   VariantTrie("canonical-rev-EQ")),
         ("canonical-rev-range",VariantTrie("canonical-rev-range")),
         ("canonical-freq",     VariantTrie("canonical-freq", freq_map=freq_map)),
+        ("canonical-sel",      VariantTrie("canonical-sel", sel_map=sel_map)),
     ]
     for _, idx in methods:
         for p in preds:
@@ -835,6 +952,8 @@ def structural_split(workload: str, n: int = 50_000,
     preds = gen_fn(n)
     random.seed(99)
     events = generate_events(n_events)
+    sel_sample = generate_selectivity_sample()
+    sel_map = estimate_pass_rates(preds, sel_sample)
     freq_map = compute_freq_map(preds)
 
     methods = [
@@ -843,6 +962,7 @@ def structural_split(workload: str, n: int = 50_000,
         ("canonical-rev-EQ",   VariantTrie("canonical-rev-EQ")),
         ("canonical-rev-range",VariantTrie("canonical-rev-range")),
         ("canonical-freq",     VariantTrie("canonical-freq", freq_map=freq_map)),
+        ("canonical-sel",      VariantTrie("canonical-sel", sel_map=sel_map)),
     ]
     for _, trie in methods:
         for pred in preds:
@@ -862,16 +982,7 @@ def structural_split(workload: str, n: int = 50_000,
     return results
 
 
-def condition_pass_rates(workload: str, n: int = 50_000,
-                         n_events: int = 1000) -> dict:
-    gen_fn = {"diverse": generate_diverse,
-              "clustered": generate_clustered,
-              "mixed": generate_mixed}[workload]
-    random.seed(42)
-    preds = gen_fn(n)
-    random.seed(99)
-    events = generate_events(n_events)
-
+def brute_force_pass_rates(preds: list[dict], events: list[dict]) -> dict:
     condition_values: dict[tuple[str, str], list] = defaultdict(list)
     for pred in preds:
         for attr, spec in pred.items():
@@ -890,9 +1001,21 @@ def condition_pass_rates(workload: str, n: int = 50_000,
             if attr in event and _OPS_DOLLAR[dollar_op](event[attr], value)
         )
         results.setdefault(attr, {})[dollar_op.removeprefix("$")] = (
-            satisfied / pairs if pairs else 0.0
+                satisfied / pairs if pairs else 0.0
         )
     return results
+
+
+def condition_pass_rates(workload: str, n: int = 50_000,
+                         n_events: int = 1000) -> dict:
+    gen_fn = {"diverse": generate_diverse,
+              "clustered": generate_clustered,
+              "mixed": generate_mixed}[workload]
+    random.seed(42)
+    preds = gen_fn(n)
+    random.seed(99)
+    events = generate_events(n_events)
+    return brute_force_pass_rates(preds, events)
 
 
 def fixed_order_enumeration(n: int = 50_000,
@@ -958,7 +1081,8 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
     workloads = ["diverse", "clustered", "mixed"]
     sizes = [1_000, 10_000, 50_000]
     methods_t1 = ["k-index", "gryphon-alpha", "gryphon-best",
-                  "range-first", "random", "canonical", "canonical-freq"]
+                  "range-first", "random", "canonical", "canonical-freq",
+                  "canonical-sel"]
 
     t1_lines = []
     for workload_index, wl in enumerate(workloads):
@@ -981,7 +1105,10 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
     write_tex_file(outdir, "table1_rows.tex", t1_lines)
 
     t3_lines = []
-    node_methods = ["canonical", "canonical-freq", "canonical-rev", "gryphon-best"]
+    node_methods = [
+        "canonical", "canonical-freq", "canonical-rev", "gryphon-best",
+        "canonical-sel",
+    ]
     for workload_index, wl in enumerate(workloads):
         for i, n in enumerate(sizes):
             workload_result = results["workloads"][wl][str(n)]
@@ -1001,6 +1128,7 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
     for method, label in [
         ("canonical", "Canonical (alphabetical)"),
         ("canonical-freq", "Canonical-freq"),
+        ("canonical-sel", "Canonical-sel"),
         ("gryphon-best", "Gryphon-best (fixed)"),
     ]:
         row = [label]
@@ -1020,6 +1148,7 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
         "canonical-rev-EQ",
         "canonical-rev-range",
         "canonical-freq",
+        "canonical-sel",
     ]
     for name in split_names:
         metrics = results["split_tier"]["variants"][name]
@@ -1037,6 +1166,7 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
         ("canonical-rev-EQ", r"Rev.\ EQ tier only"),
         ("canonical-rev-range", r"Rev.\ range tier only"),
         ("canonical-freq", "Canonical-freq"),
+        ("canonical-sel", "Canonical-sel"),
     ]
     for variant, label in structural_names:
         row = [label]
@@ -1114,6 +1244,11 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
                 add_macro(
                     f"pass/{wl}/{attr}/{op}", f"{fraction * 100:.1f}")
 
+    for wl, attrs in results["sel"].items():
+        for attr, operators in attrs.items():
+            for op, fraction in operators.items():
+                add_macro(f"sel/{wl}/{attr}/{op}", f"{fraction * 100:.1f}")
+
     for permutation, metrics in results["enumeration"]["mixed"].items():
         prefix = f"enum/{permutation}"
         add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
@@ -1148,6 +1283,8 @@ def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
     all_results = {
         "hardware": hardware,
         "seeds": {"predicates": 42, "events": 99},
+        "sel_sample_seed": SEL_SAMPLE_SEED,
+        "sel_sample_size": SEL_SAMPLE_SIZE,
         "n_runs": n_runs,
         "n_events": n_events,
         "git_commit": git_commit_hash(),
@@ -1156,6 +1293,7 @@ def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
         "split_tier": {},
         "split_structural": {},
         "pass_rates": {},
+        "sel": {},
         "enumeration": {},
         "freq": {},
     }
@@ -1166,8 +1304,14 @@ def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
         print(f"{'━'*72}")
         all_results["workloads"][workload] = {}
         for n in [1_000, 10_000, 50_000]:
-            all_results["workloads"][workload][str(n)] = run_workload(
-                workload, n, n_events, n_runs)
+            if n == 50_000:
+                workload_result, sel_map = run_workload(
+                    workload, n, n_events, n_runs, return_sel_map=True)
+                all_results["sel"][workload] = selectivity_map_for_json(sel_map)
+            else:
+                workload_result = run_workload(
+                    workload, n, n_events, n_runs)
+            all_results["workloads"][workload][str(n)] = workload_result
         all_results["split_structural"][workload] = structural_split(
             workload, n=50_000, n_events=n_events)
         all_results["pass_rates"][workload] = condition_pass_rates(

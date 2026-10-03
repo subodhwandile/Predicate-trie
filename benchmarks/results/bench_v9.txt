@@ -1,0 +1,179 @@
+========================================================================
+  Unified Benchmark — PredicateTrie
+========================================================================
+
+  Hardware / environment
+  Python  : 3.10.12
+  OS      : Linux 6.8.0-1061-aws
+  Machine : x86_64
+  CPU     : INTEL(R) XEON(R) PLATINUM 8559C
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WORKLOAD: DIVERSE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [diverse]  N=1,000  events=1000  avg|R|=197  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force             560.0±88.6ms      1.0×           —         —  (560µs/event)
+  k-index                 135.5±38.2ms      4.1×           —         —
+  gryphon-alpha           228.3±71.7ms      2.5×       302.5       915
+  gryphon-best            213.0±56.2ms      2.6×       302.0       970
+  range-first             222.6±64.7ms      2.5×       302.5       915
+  random                  186.2±42.4ms      3.0×       249.6     1,057
+  canonical               217.4±64.2ms      2.6×       294.3       822
+  canonical-rev           107.9±24.3ms      5.2×       165.9       836
+  canonical-freq          208.8±67.4ms      2.7×       294.3       822
+  canonical-sel           104.9±33.0ms      5.3×       165.9       836
+
+  [diverse]  N=10,000  events=1000  avg|R|=2086  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force            3591.1±763.6ms      1.0×           —         —  (3591µs/event)
+  k-index                1438.0±377.0ms      2.5×           —         —
+  gryphon-alpha          1295.4±289.5ms      2.8×      1351.3     4,222
+  gryphon-best           1263.8±311.9ms      2.8×      1352.3     4,319
+  range-first            1336.4±475.8ms      2.7×      1351.3     4,222
+  random                 1498.2±391.5ms      2.4×      1532.3     6,789
+  canonical              1372.1±410.8ms      2.6×      1341.0     4,102
+  canonical-rev           887.0±296.4ms      4.0×      1054.3     4,767
+  canonical-freq         1276.5±136.9ms      2.8×      1341.0     4,102
+  canonical-sel           964.8±329.6ms      3.7×      1054.3     4,767
+
+  [diverse]  N=50,000  events=1000  avg|R|=10433  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force           23465.4±3373.9ms      1.0×           —         —  (23465µs/event)
+  k-index               10953.5±1501.5ms      2.1×           —         —
+  gryphon-alpha          3490.8±757.8ms      6.7×      3508.4    14,087
+  gryphon-best           3618.3±882.2ms      6.5×      3509.4    14,184
+  range-first            4140.9±762.5ms      5.7×      3508.4    14,087
+  random                 5308.5±1218.1ms      4.4×      4309.0    20,239
+  canonical              3425.4±663.2ms      6.9×      3498.1    13,967
+  canonical-rev          3372.7±947.6ms      7.0×      3482.0    15,595
+  canonical-freq         3493.2±1025.7ms      6.7×      3498.1    13,967
+  canonical-sel          3064.3±829.9ms      7.7×      3482.0    15,595
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WORKLOAD: CLUSTERED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [clustered]  N=1,000  events=1000  avg|R|=50  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force             492.6±138.8ms      1.0×           —         —  (493µs/event)
+  k-index                 271.1±58.5ms      1.8×           —         —
+  gryphon-alpha           372.0±88.5ms      1.3×       265.7     1,658
+  gryphon-best            130.4±32.0ms      3.8×       107.7     1,225
+  range-first             546.2±110.4ms      0.9×       388.5     1,816
+  random                  335.1±70.4ms      1.5×       244.7     1,841
+  canonical               121.9±30.9ms      4.0×       107.7     1,225
+  canonical-rev            82.5±22.0ms      6.0×        66.9     1,224
+  canonical-freq          114.5±33.4ms      4.3×       107.7     1,225
+  canonical-sel            84.5±20.5ms      5.8×        66.9     1,224
+
+  [clustered]  N=10,000  events=1000  avg|R|=529  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force            4397.4±1124.6ms      1.0×           —         —  (4397µs/event)
+  k-index                1910.7±531.3ms      2.3×           —         —
+  gryphon-alpha          1910.7±529.7ms      2.3×      1615.1    10,110
+  gryphon-best            819.3±273.8ms      5.4×       806.2     8,407
+  range-first            2483.2±658.5ms      1.8×      1786.1    10,854
+  random                 2227.4±533.0ms      2.0×      1648.8    13,251
+  canonical               853.3±224.8ms      5.2×       806.2     8,407
+  canonical-rev           414.8±133.2ms     10.6×       451.8     8,559
+  canonical-freq          746.4±190.5ms      5.9×       806.2     8,407
+  canonical-sel           421.3±125.0ms     10.4×       451.8     8,559
+
+  [clustered]  N=50,000  events=1000  avg|R|=2676  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force           17250.8±2245.1ms      1.0×           —         —  (17251µs/event)
+  k-index                9724.9±17.4ms      1.8×           —         —
+  gryphon-alpha          3799.0±12.6ms      4.5×      4213.4    35,848
+  gryphon-best           2511.8± 9.9ms      6.9×      2827.4    30,239
+  range-first            4864.6±21.7ms      3.5×      5551.5    43,126
+  random                 5299.6±24.1ms      3.3×      5074.4    49,302
+  canonical              2508.9±10.0ms      6.9×      2827.4    30,239
+  canonical-rev          1470.4± 3.0ms     11.7×      1791.8    33,103
+  canonical-freq         2488.0±10.4ms      6.9×      2827.4    30,239
+  canonical-sel          1461.3± 4.3ms     11.8×      1791.8    33,103
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WORKLOAD: MIXED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [mixed]  N=1,000  events=1000  avg|R|=92  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force             294.0± 0.9ms      1.0×           —         —  (294µs/event)
+  k-index                 100.6± 1.3ms      2.9×           —         —
+  gryphon-alpha           119.8± 3.9ms      2.5×       287.0       831
+  gryphon-best             34.7± 1.6ms      8.5×       105.8       606
+  range-first             119.6± 0.8ms      2.5×       287.0       831
+  random                  146.5± 0.7ms      2.0×       294.5       893
+  canonical                34.9± 0.4ms      8.4×       105.8       607
+  canonical-rev           158.1± 2.1ms      1.9×       289.1       808
+  canonical-freq           35.1± 1.2ms      8.4×       105.8       607
+  canonical-sel            35.0± 1.3ms      8.4×       105.8       607
+
+  [mixed]  N=10,000  events=1000  avg|R|=916  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force            3091.3±13.6ms      1.0×           —         —  (3091µs/event)
+  k-index                1060.0± 6.2ms      2.9×           —         —
+  gryphon-alpha          1039.7± 6.3ms      3.0×      2011.3     6,221
+  gryphon-best            284.6± 5.1ms     10.9×       878.8     4,805
+  range-first            1042.1± 6.4ms      3.0×      2011.3     6,221
+  random                 1440.2± 6.6ms      2.1×      2019.2     6,397
+  canonical               284.7± 4.3ms     10.9×       878.8     4,806
+  canonical-rev          1336.0± 7.8ms      2.3×      1990.0     6,169
+  canonical-freq          285.8± 3.0ms     10.8×       878.8     4,806
+  canonical-sel           288.2± 7.5ms     10.7×       878.8     4,806
+
+  [mixed]  N=50,000  events=1000  avg|R|=4591  runs=10  correctness=OK
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  brute-force           15249.2±36.0ms      1.0×           —         —  (15249µs/event)
+  k-index                7606.6±19.9ms      2.0×           —         —
+  gryphon-alpha          2451.8± 5.8ms      6.2×      5059.5    20,610
+  gryphon-best           1367.1± 7.8ms     11.2×      3547.5    18,716
+  range-first            2451.0±10.1ms      6.2×      5059.5    20,610
+  random                 3855.9± 7.6ms      4.0×      5493.7    23,237
+  canonical              1357.5± 4.7ms     11.2×      3547.5    18,717
+  canonical-rev          3273.4± 5.9ms      4.7×      5048.9    20,570
+  canonical-freq         1358.4± 4.5ms     11.2×      3547.5    18,717
+  canonical-sel          1358.7± 8.6ms     11.2×      3547.5    18,717
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ROBUSTNESS: attribute renaming  (mixed, N=50,000)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  attr alias='latency'  brute(median)=15298ms
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  canonical              1396.8± 7.2ms     11.0×      3547.5    18,717
+  canonical-freq         1398.7± 6.3ms     10.9×      3547.5    18,717
+  canonical-sel          1380.2± 4.8ms     11.1×      3547.5    18,717
+  gryphon-best           1377.8± 7.7ms     11.1×      3547.5    18,716
+
+  attr alias='alatency'  brute(median)=15707ms
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  canonical              3396.6±10.6ms      4.6×      5048.9    20,570
+  canonical-freq         1396.2± 4.3ms     11.2×      3547.5    18,717
+  canonical-sel          1411.2± 6.5ms     11.1×      3547.5    18,717
+  gryphon-best           1392.3± 6.4ms     11.3×      3547.5    18,716
+
+  attr alias='zlatency'  brute(median)=15576ms
+  ────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes
+  canonical              1420.6± 5.3ms     11.0×      3547.5    18,717
+  canonical-freq         1400.6± 5.8ms     11.1×      3547.5    18,717
+  canonical-sel          1392.9± 6.9ms     11.2×      3547.5    18,717
+  gryphon-best           1379.0± 5.7ms     11.3×      3547.5    18,716
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SPLIT-TIER DIAGNOSTIC: which tier drives the mixed speedup?
+  (mixed, N=50,000)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  brute-force (median) 15462ms  (15462µs/event)
+  ──────────────────────     Match (ms±σ)   Speedup  Visited/ev     Nodes   Reordered
+  canonical                1405.6± 5.3ms     11.0×      3547.5    18,717           0
+  canonical-rev-both       3395.5±11.2ms      4.6×      5048.9    20,570      22,577
+  canonical-rev-EQ         1381.8± 9.6ms     11.2×      3547.5    18,717      10,102
+  canonical-rev-range      3309.8± 5.7ms      4.7×      5048.9    20,570      12,475
+  canonical-freq           1373.9± 4.9ms     11.3×      3547.5    18,717           0
+  canonical-sel            1364.4± 7.8ms     11.3×      3547.5    18,717           0
+
+  [LaTeX files written to benchmarks/results]
