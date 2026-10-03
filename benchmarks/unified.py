@@ -825,6 +825,96 @@ def run_split_tier_diagnostic(n: int = 50_000, n_events: int = 1000, n_runs: int
         "freq_map": freq_map,
     }
 
+
+def structural_split(workload: str, n: int = 50_000,
+                     n_events: int = 1000) -> dict:
+    gen_fn = {"diverse": generate_diverse,
+              "clustered": generate_clustered,
+              "mixed": generate_mixed}[workload]
+    random.seed(42)
+    preds = gen_fn(n)
+    random.seed(99)
+    events = generate_events(n_events)
+    freq_map = compute_freq_map(preds)
+
+    methods = [
+        ("canonical",          VariantTrie("canonical")),
+        ("canonical-rev-both", VariantTrie("canonical", reverse_tiebreak=True)),
+        ("canonical-rev-EQ",   VariantTrie("canonical-rev-EQ")),
+        ("canonical-rev-range",VariantTrie("canonical-rev-range")),
+        ("canonical-freq",     VariantTrie("canonical-freq", freq_map=freq_map)),
+    ]
+    for _, trie in methods:
+        for pred in preds:
+            trie.add(pred)
+
+    canonical_sorted = methods[0][1]._sorted_cache
+    results = {}
+    for name, trie in methods:
+        results[name] = {
+            "nodes": trie.node_count(),
+            "visited": count_nodes_visited(trie, events),
+            "reordered": sum(
+                canonical_sorted[pid] != trie._sorted_cache[pid]
+                for pid in canonical_sorted
+            ),
+        }
+    return results
+
+
+def condition_pass_rates(workload: str, n: int = 50_000,
+                         n_events: int = 1000) -> dict:
+    gen_fn = {"diverse": generate_diverse,
+              "clustered": generate_clustered,
+              "mixed": generate_mixed}[workload]
+    random.seed(42)
+    preds = gen_fn(n)
+    random.seed(99)
+    events = generate_events(n_events)
+
+    condition_values: dict[tuple[str, str], list] = defaultdict(list)
+    for pred in preds:
+        for attr, spec in pred.items():
+            if not isinstance(spec, dict):
+                spec = {"$eq": spec}
+            for dollar_op, value in spec.items():
+                condition_values[(attr, dollar_op)].append(value)
+
+    results = {}
+    for (attr, dollar_op), values in condition_values.items():
+        pairs = len(values) * len(events)
+        satisfied = sum(
+            1
+            for value in values
+            for event in events
+            if attr in event and _OPS_DOLLAR[dollar_op](event[attr], value)
+        )
+        results.setdefault(attr, {})[dollar_op.removeprefix("$")] = (
+            satisfied / pairs if pairs else 0.0
+        )
+    return results
+
+
+def fixed_order_enumeration(n: int = 50_000,
+                            n_events: int = 1000) -> dict:
+    random.seed(42)
+    preds = generate_mixed(n)
+    random.seed(99)
+    events = generate_events(n_events)
+
+    results = {}
+    for permutation in itertools.permutations(("region", "cpu", "latency")):
+        attr_order = {attr: i for i, attr in enumerate(permutation)}
+        trie = VariantTrie("gryphon-best", attr_order)
+        for pred in preds:
+            trie.add(pred)
+        results["-".join(permutation)] = {
+            "nodes": trie.node_count(),
+            "visited": count_nodes_visited(trie, events),
+        }
+    return results
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # LaTeX table generation
 # ──────────────────────────────────────────────────────────────────────────────
@@ -940,6 +1030,38 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
         )
     write_tex_file(outdir, "table_splittier_rows.tex", split_lines)
 
+    structural_lines = []
+    structural_names = [
+        ("canonical", "Canonical"),
+        ("canonical-rev-both", r"Rev.\ both tiers"),
+        ("canonical-rev-EQ", r"Rev.\ EQ tier only"),
+        ("canonical-rev-range", r"Rev.\ range tier only"),
+        ("canonical-freq", "Canonical-freq"),
+    ]
+    for variant, label in structural_names:
+        row = [label]
+        for wl in workloads:
+            metrics = results["split_structural"][wl][variant]
+            row.extend([
+                latex_int(metrics["nodes"]),
+                latex_int(metrics["visited"]),
+            ])
+        structural_lines.append(" & ".join(row) + r" \\")
+    write_tex_file(
+        outdir, "table_splittier_struct_rows.tex", structural_lines)
+
+    enum_results = results["enumeration"]["mixed"]
+    enum_lines = []
+    for permutation, metrics in sorted(
+            enum_results.items(), key=lambda item: item[1]["visited"]):
+        label = " $<$ ".join(
+            f"\\texttt{{{attr}}}" for attr in permutation.split("-"))
+        enum_lines.append(
+            f"{label} & {latex_int(metrics['nodes'])} "
+            f"& {latex_int(metrics['visited'])} " + r"\\"
+        )
+    write_tex_file(outdir, "table_enum_rows.tex", enum_lines)
+
     macro_lines = [
         r"\makeatletter",
         r"\providecommand{\R}[1]{\ifcsname r@#1\endcsname\csname r@#1\endcsname\else\PackageError{results}{Unknown result key #1}{}\fi}",
@@ -979,6 +1101,29 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
         add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
         add_macro(f"{prefix}/reordered", latex_int(metrics["reordered"]))
 
+    for wl, variants in results["split_structural"].items():
+        for variant, metrics in variants.items():
+            prefix = f"splitS/{wl}/{variant}"
+            add_macro(f"{prefix}/visited", latex_int(metrics["visited"]))
+            add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
+            add_macro(f"{prefix}/reordered", latex_int(metrics["reordered"]))
+
+    for wl, attrs in results["pass_rates"].items():
+        for attr, operators in attrs.items():
+            for op, fraction in operators.items():
+                add_macro(
+                    f"pass/{wl}/{attr}/{op}", f"{fraction * 100:.1f}")
+
+    for permutation, metrics in results["enumeration"]["mixed"].items():
+        prefix = f"enum/{permutation}"
+        add_macro(f"{prefix}/nodes", latex_int(metrics["nodes"]))
+        add_macro(f"{prefix}/visited", latex_int(metrics["visited"]))
+    best_permutation = min(
+        results["enumeration"]["mixed"].items(),
+        key=lambda item: item[1]["visited"],
+    )[0]
+    add_macro("enum/best", best_permutation)
+
     for attr, tiers in results["freq"].items():
         for tier, fraction in tiers.items():
             add_macro(f"freq/{attr}/{tier}", f"{fraction * 100:.1f}")
@@ -1009,6 +1154,9 @@ def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
         "workloads": {},
         "renaming": {},
         "split_tier": {},
+        "split_structural": {},
+        "pass_rates": {},
+        "enumeration": {},
         "freq": {},
     }
 
@@ -1020,7 +1168,13 @@ def run_benchmarks(n_runs: int = 10, n_events: int = 1000) -> dict:
         for n in [1_000, 10_000, 50_000]:
             all_results["workloads"][workload][str(n)] = run_workload(
                 workload, n, n_events, n_runs)
+        all_results["split_structural"][workload] = structural_split(
+            workload, n=50_000, n_events=n_events)
+        all_results["pass_rates"][workload] = condition_pass_rates(
+            workload, n=50_000, n_events=n_events)
 
+    all_results["enumeration"]["mixed"] = fixed_order_enumeration(
+        n=50_000, n_events=n_events)
     all_results["renaming"] = run_renaming_robustness(
         n=50_000, n_events=n_events, n_runs=n_runs)
     split_results = run_split_tier_diagnostic(
@@ -1035,15 +1189,38 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="Run or export PredicateTrie benchmarks")
     parser.add_argument("--outdir", default="benchmarks/results")
-    parser.add_argument(
+    input_mode = parser.add_mutually_exclusive_group()
+    input_mode.add_argument(
         "--from-json",
         metavar="PATH",
         help="regenerate LaTeX tables and macros from an existing results.json",
     )
+    input_mode.add_argument(
+        "--augment-structural",
+        metavar="PATH",
+        help="add untimed structural diagnostics, pass rates, and enumeration to an existing results.json",
+    )
     args = parser.parse_args(argv)
     os.makedirs(args.outdir, exist_ok=True)
 
-    if args.from_json:
+    if args.augment_structural:
+        with open(args.augment_structural, encoding="utf-8") as source:
+            results = json.load(source)
+        n_events = results.get("n_events", 1000)
+        results["split_structural"] = {}
+        results["pass_rates"] = {}
+        for workload in ("diverse", "clustered", "mixed"):
+            results["split_structural"][workload] = structural_split(
+                workload, n=50_000, n_events=n_events)
+            results["pass_rates"][workload] = condition_pass_rates(
+                workload, n=50_000, n_events=n_events)
+        results["enumeration"] = {
+            "mixed": fixed_order_enumeration(n=50_000, n_events=n_events)
+        }
+        with open(args.augment_structural, "w", encoding="utf-8") as output:
+            json.dump(results, output, indent=2, sort_keys=True)
+            output.write("\n")
+    elif args.from_json:
         with open(args.from_json, encoding="utf-8") as source:
             results = json.load(source)
     else:

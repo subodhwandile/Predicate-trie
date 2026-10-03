@@ -16,7 +16,7 @@ WORKLOADS = [
 ]
 SIZES = [1_000, 10_000, 50_000]
 METHODS = [
-    ("canonical-freq", "canonical-freq (proposed)", "#d1495b", "-", 2.4),
+    ("canonical-freq", "canonical-freq", "#d1495b", "-", 2.4),
     ("canonical", "canonical", "#30638e", "-", 1.5),
     ("canonical-rev", "canonical-rev", "#7768ae", "--", 1.5),
     ("gryphon-best", "gryphon-best", "#edae49", "-", 1.5),
@@ -28,7 +28,7 @@ def plot_results(results_path: Path) -> tuple[Path, Path]:
     with results_path.open(encoding="utf-8") as source:
         results = json.load(source)
 
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=False)
     for ax, (workload, title) in zip(axes, WORKLOADS):
         for method, label, color, linestyle, linewidth in METHODS:
             speedups = [

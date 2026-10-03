@@ -1,4 +1,32 @@
 {
+  "enumeration": {
+    "mixed": {
+      "cpu-latency-region": {
+        "nodes": 20610,
+        "visited": 5059.46
+      },
+      "cpu-region-latency": {
+        "nodes": 18716,
+        "visited": 3547.489
+      },
+      "latency-cpu-region": {
+        "nodes": 20567,
+        "visited": 5049.794
+      },
+      "latency-region-cpu": {
+        "nodes": 20567,
+        "visited": 5049.794
+      },
+      "region-cpu-latency": {
+        "nodes": 18716,
+        "visited": 3547.489
+      },
+      "region-latency-cpu": {
+        "nodes": 20570,
+        "visited": 5048.917
+      }
+    }
+  },
   "freq": {
     "cpu": {
       "range": 0.54832
@@ -20,6 +48,56 @@
   },
   "n_events": 1000,
   "n_runs": 10,
+  "pass_rates": {
+    "clustered": {
+      "cpu": {
+        "gt": 0.26725523638539794
+      },
+      "env": {
+        "eq": 0.3331998205204906
+      },
+      "latency": {
+        "gte": 0.8994329082090893,
+        "lt": 0.31590844859589245
+      },
+      "mem": {
+        "gt": 0.2631601663753089
+      },
+      "region": {
+        "eq": 0.1999823050813617
+      }
+    },
+    "diverse": {
+      "cpu": {
+        "gt": 0.268766231705866
+      },
+      "env": {
+        "eq": 0.3333178270125365
+      },
+      "latency": {
+        "gte": 0.9003,
+        "lt": 0.3152659626320065
+      },
+      "mem": {
+        "gt": 0.3358094093131362
+      },
+      "region": {
+        "eq": 0.20002759599463849
+      }
+    },
+    "mixed": {
+      "cpu": {
+        "gt": 0.26794962795447913
+      },
+      "latency": {
+        "eq": 0.0,
+        "gt": 0.7970936811315462
+      },
+      "region": {
+        "eq": 0.19999548352816154
+      }
+    }
+  },
   "renaming": {
     "alatency": {
       "bf_ms": 16323.373735500127,
@@ -106,6 +184,89 @@
   "seeds": {
     "events": 99,
     "predicates": 42
+  },
+  "split_structural": {
+    "clustered": {
+      "canonical": {
+        "nodes": 30239,
+        "reordered": 0,
+        "visited": 2827.446
+      },
+      "canonical-freq": {
+        "nodes": 30239,
+        "reordered": 24175,
+        "visited": 2827.446
+      },
+      "canonical-rev-EQ": {
+        "nodes": 30239,
+        "reordered": 24175,
+        "visited": 2827.446
+      },
+      "canonical-rev-both": {
+        "nodes": 33103,
+        "reordered": 32814,
+        "visited": 1791.776
+      },
+      "canonical-rev-range": {
+        "nodes": 33103,
+        "reordered": 16701,
+        "visited": 1791.776
+      }
+    },
+    "diverse": {
+      "canonical": {
+        "nodes": 13967,
+        "reordered": 0,
+        "visited": 3498.082
+      },
+      "canonical-freq": {
+        "nodes": 13967,
+        "reordered": 0,
+        "visited": 3498.082
+      },
+      "canonical-rev-EQ": {
+        "nodes": 13969,
+        "reordered": 12683,
+        "visited": 3498.082
+      },
+      "canonical-rev-both": {
+        "nodes": 15595,
+        "reordered": 24993,
+        "visited": 3481.992
+      },
+      "canonical-rev-range": {
+        "nodes": 15593,
+        "reordered": 12310,
+        "visited": 3481.992
+      }
+    },
+    "mixed": {
+      "canonical": {
+        "nodes": 18717,
+        "reordered": 0,
+        "visited": 3547.489
+      },
+      "canonical-freq": {
+        "nodes": 18717,
+        "reordered": 0,
+        "visited": 3547.489
+      },
+      "canonical-rev-EQ": {
+        "nodes": 18717,
+        "reordered": 10102,
+        "visited": 3547.489
+      },
+      "canonical-rev-both": {
+        "nodes": 20570,
+        "reordered": 22577,
+        "visited": 5048.917
+      },
+      "canonical-rev-range": {
+        "nodes": 20570,
+        "reordered": 12475,
+        "visited": 5048.917
+      }
+    }
   },
   "split_tier": {
     "bf_ms": 17114.93387750011,
