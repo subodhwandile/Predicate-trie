@@ -1264,6 +1264,8 @@ def generate_latex_tables(results: dict, outdir: str = "benchmarks/results") -> 
             add_macro(f"freq/{attr}/{tier}", f"{fraction * 100:.1f}")
     for key in ["python", "cpu", "os"]:
         add_macro(f"hw/{key}", latex_escape(results["hardware"][key]))
+    add_macro("meta/selseed", str(results["sel_sample_seed"]))
+    add_macro("meta/selsize", latex_int(results["sel_sample_size"]))
 
     write_tex_file(outdir, "results_macros.tex", macro_lines)
     print(f"\n  [LaTeX files written to {outdir}]")
