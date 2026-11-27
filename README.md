@@ -4,7 +4,7 @@ A Python data structure for **efficient reverse-query matching**. Store predicat
 
 Includes two implementations:
 - **`PredicateIndex`** — flat per-attribute indexes (hash maps + sorted lists)
-- **`PredicateTrie`** — a novel trie-based structure where common condition prefixes are shared
+- **`PredicateTrie`** — a trie-based structure where common condition prefixes are shared
 
 ## The Problem
 
@@ -137,7 +137,7 @@ On `match()`, queries each attribute index independently, then intersects result
 
 **Complexity:** O(A * (log T + M)) per event, where A = attributes, T = thresholds, M = matches.
 
-### PredicateTrie (v2 — Novel Trie Structure)
+### PredicateTrie (v2 — Shared-Prefix Trie)
 
 Organizes predicates into a tree where common condition prefixes are shared:
 
@@ -155,7 +155,7 @@ Root
     └── [gt:95] → terminal: {P4}
 ```
 
-**Key innovations:**
+**Key properties:**
 - **Structural sharing:** Predicates with `region="us-east"` share ONE trie node. One hash lookup prunes/keeps all of them.
 - **Early pruning:** If `region` doesn't match, entire subtrees (and all their predicates) are skipped instantly.
 - **Smart ordering:** Equality conditions are sorted before range conditions in the trie path, maximizing sharing at upper levels.
@@ -167,31 +167,24 @@ Root
 
 | Scenario | Use |
 |----------|-----|
-| Predicates share equality conditions (region, env, type) | `PredicateTrie` — up to **8x faster** |
+| Predicates share equality conditions (region, env, type) | `PredicateTrie` — benefits when predicates share equality prefixes; speedup depends on the workload and the host |
 | Purely range-based predicates, no shared prefixes | `PredicateIndex` — simpler, less overhead |
-| Need a drop-in solution, don't want to think about it | `PredicateTrie` — never worse, often much better |
+| Need a drop-in solution, don't want to think about it | `PredicateTrie` — a reasonable default; the trade-off depends on how much prefix sharing the workload has |
 
 ## Benchmarks
 
-```
-50,000 predicates, 1,000 events
+The results in the paper come from `benchmarks/multiseed.py`, run over 5 independent seeds at 1,000 and 5,000 rules. Frequency ordering matched the best fixed attribute order on all 5 mixed-workload seeds. Selectivity ordering cut clustered-workload node visits by 37.1–43.8%. Wall-clock speedups vary by machine and are reported as ranges, not fixed numbers.
 
-[diverse workload — low sharing]
-  Brute force          10330ms     1.0x
-  PredicateIndex (v1)   9060ms     1.1x
-  PredicateTrie  (v2)   1262ms     8.2x
-
-[clustered workload — high sharing]
-  Brute force          12076ms     1.0x
-  PredicateIndex (v1)  13148ms     0.9x
-  PredicateTrie  (v2)   1755ms     6.9x
-```
-
-Run yourself:
+Reproduce:
 
 ```bash
-python benchmarks/bench.py
+python benchmarks/multiseed.py --outdir benchmarks/results/multiseed
+python benchmarks/unified.py --outdir benchmarks/results
 ```
+
+The exact source used for the paper is tag `informatica-v12`: https://github.com/subodhwandile/Predicate-trie/tree/informatica-v12
+
+Paper: *PredicateTrie: An Empirical Study of Condition Ordering for Reverse-Query Matching* — SSRN preprint, https://doi.org/10.2139/ssrn.7559638
 
 ## Use Cases
 
@@ -206,15 +199,15 @@ python benchmarks/bench.py
 
 ```bash
 # Clone
-git clone https://github.com/YOUR_USERNAME/Predicate-Index.git
-cd Predicate-Index
+git clone https://github.com/subodhwandile/Predicate-trie.git
+cd Predicate-trie
 
 # Setup
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# Test (75 tests)
+# Test
 pytest -v
 
 # Run examples
